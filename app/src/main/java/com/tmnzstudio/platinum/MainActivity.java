@@ -17,7 +17,11 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     private WebView webView;
-    private LinearLayout splash;
+    private LinearLayout splash, shell, nav;
+    private ScrollView home;
+    private TextView[] navItems;
+    private String pendingTab, pendingTool;
+    private boolean ready = false;
     private ValueCallback<Uri[]> fileCallback;
 
     private static final int FILE_REQUEST = 1001;
@@ -55,8 +59,35 @@ public class MainActivity extends Activity {
         webView = new WebView(this);
         webView.setBackgroundColor(BLACK);
 
-        root.addView(webView,
-            new FrameLayout.LayoutParams(-1, -1));
+        shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        root.addView(shell, new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setPadding(dp(18),dp(10),dp(18),dp(10));
+        header.addView(text("TMNZ",30,GOLD));
+        header.addView(text("PLATINUM COMMERCIAL PRO",12,GOLD));
+        shell.addView(header);
+        FrameLayout content = new FrameLayout(this);
+        shell.addView(content,new LinearLayout.LayoutParams(-1,0,1));
+        content.addView(webView,new FrameLayout.LayoutParams(-1,-1));
+        home = buildHome();
+        content.addView(home,new FrameLayout.LayoutParams(-1,-1));
+        nav = new LinearLayout(this);
+        nav.setBackgroundColor(Color.rgb(27,29,35));
+        String[] names={"Home","Studio","Credits","Account"};
+        String[] icons={"⌂","♫","▣","◎"};
+        navItems=new TextView[4];
+        for(int i=0;i<4;i++) {
+            final int index=i;
+            TextView item=text(icons[i]+"\n"+names[i],14,Color.LTGRAY);
+            item.setGravity(Gravity.CENTER);
+            nav.addView(item,new LinearLayout.LayoutParams(0,dp(64),1));
+            navItems[i]=item;
+            item.setOnClickListener(v->{if(index==0) showHome(); else openStudio(index==1?"Audio Studio":"Account & Payments",index==2?"Credits":null,index);});
+        }
+        shell.addView(nav);
+        showHome();
 
         splash = new LinearLayout(this);
         splash.setOrientation(LinearLayout.VERTICAL);
@@ -130,7 +161,7 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setUseWideViewPort(true);
-        settings.setLoadWithOverviewMode(true);
+        settings.setLoadWithOverviewMode(false);
         settings.setTextZoom(100);
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
@@ -188,6 +219,8 @@ public class MainActivity extends Activity {
                 ) {
                     super.onPageFinished(view, url);
                     splash.setVisibility(View.GONE);
+                    ready=true;
+                    if(pendingTab!=null) selectWebTab();
                 }
 
                 @Override
@@ -237,6 +270,45 @@ public class MainActivity extends Activity {
         );
     }
 
+    private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
+    private TextView text(String value,int size,int color) {
+        TextView t=new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color); return t;
+    }
+    private android.graphics.drawable.GradientDrawable tileBackground() {
+        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();
+        d.setColor(Color.rgb(32,34,41)); d.setCornerRadius(dp(14)); d.setStroke(dp(1),Color.rgb(75,65,43)); return d;
+    }
+    private ScrollView buildHome() {
+        ScrollView scroll=new ScrollView(this); scroll.setBackgroundColor(BLACK);
+        LinearLayout body=new LinearLayout(this); body.setOrientation(1); body.setPadding(dp(16),dp(12),dp(16),dp(20)); scroll.addView(body);
+        TextView credits=text("Credits & secure payments  ›",18,GOLD); credits.setPadding(dp(16),dp(20),dp(16),dp(20)); credits.setBackground(tileBackground()); body.addView(credits); credits.setOnClickListener(v->openStudio("Account & Payments","Credits",2));
+        TextView welcome=text("Welcome to your studio",24,Color.WHITE); welcome.setPadding(0,dp(24),0,dp(6)); body.addView(welcome); body.addView(text("Create. Produce. Master.",15,Color.LTGRAY));
+        String[] labels={"Music AI","Master PRO","10-Band EQ","Bass Boost","Noise Reduction","Audio Extractor","Speech Studio","Audio Converter","Trim Audio","Volume Boost"};
+        String[] symbols={"♫","◉","≋","◈","∿","▷","♩","⇄","✂","◖"};
+        String[] tabs={"English AI","Audio Studio","Audio Studio","Audio Studio","Audio Studio","Video Audio Extractor","Speech Studio","Audio Studio","Audio Studio","Audio Studio"};
+        String[] tools={null,"Master PRO","Equalizer","Bass Boost","Noise Reduction",null,null,"Convert","Trim","Volume Boost"};
+        for(int i=0;i<labels.length;i+=2){
+            LinearLayout row=new LinearLayout(this); body.addView(row,new LinearLayout.LayoutParams(-1,-2));
+            for(int j=i;j<Math.min(i+2,labels.length);j++){
+                final int k=j; LinearLayout tile=new LinearLayout(this); tile.setOrientation(1); tile.setGravity(Gravity.CENTER); tile.setBackground(tileBackground());
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(104),1); lp.setMargins(dp(4),dp(8),dp(4),0); row.addView(tile,lp);
+                TextView symbol=text(symbols[j],30,GOLD); symbol.setGravity(Gravity.CENTER); tile.addView(symbol);
+                TextView label=text(labels[j],15,Color.WHITE); label.setGravity(Gravity.CENTER); tile.addView(label);
+                tile.setContentDescription(labels[j]); tile.setOnClickListener(v->openStudio(tabs[k],tools[k],1));
+            }
+        }
+        return scroll;
+    }
+    private void highlight(int selected){ if(navItems!=null) for(int i=0;i<navItems.length;i++) if(navItems[i]!=null) navItems[i].setTextColor(i==selected?GOLD:Color.LTGRAY); }
+    private void showHome(){ pendingTab=null; pendingTool=null; home.setVisibility(View.VISIBLE); webView.setVisibility(View.INVISIBLE); highlight(0); }
+    private void openStudio(String tab,String tool,int index){ home.setVisibility(View.GONE); webView.setVisibility(View.VISIBLE); highlight(index); pendingTab=tab; pendingTool=tool; if(ready) selectWebTab(); }
+    private void selectWebTab(){
+        if(pendingTab==null)return;
+        String tab=org.json.JSONObject.quote(pendingTab), tool=org.json.JSONObject.quote(pendingTool==null?"":pendingTool);
+        String js="(function(){const tab="+tab+",tool="+tool+";let n=0;function run(){const b=[...document.querySelectorAll('button[role=tab],.tab-nav button')].find(x=>x.textContent.trim()===tab);if(!b){if(n++<60)setTimeout(run,250);return;}b.click();setTimeout(()=>{if(!tool)return;const visible=x=>x.getClientRects().length>0;const items=[...document.querySelectorAll('label,button,summary,h1,h2,h3,h4')].filter(visible);let e=items.find(x=>x.textContent.trim()===tool);if(!e&&tool==='Credits')e=items.find(x=>x.textContent.trim()==='My credits');if(!e&&tool==='Volume Boost')e=items.find(x=>x.textContent.trim().includes('Volume Boost'));if(e){if(e.querySelector('input[type=radio]'))e.click();e.scrollIntoView({block:'center'});}},350);}run();})()";
+        webView.evaluateJavascript(js,null);
+    }
+
     private void openExternal(Uri uri) {
         try {
             startActivity(
@@ -275,7 +347,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView.canGoBack()) {
+        if (home.getVisibility()!=View.VISIBLE) {
+            showHome();
+        } else if (webView.canGoBack()) {
             webView.goBack();
         } else {
             super.onBackPressed();
